@@ -1,0 +1,473 @@
+openapi: 3.0.3
+info:
+  title: Categories API
+  version: 1.0.0
+  description: |-
+    Category management API (v1).
+
+    Public callers can only read active categories. Staff users can read inactive categories as well and are the only ones allowed to create, update or delete categories.
+
+    Every error response uses the same envelope: `{"success": false, "error": {"code", "message", "details"}}`.
+paths:
+  /api/v1/categories/:
+    get:
+      operationId: categories_list
+      description: "\n            دریافت لیست دسته‌بندی‌های فروشگاه.\n\n            قابلیت‌ها:\n
+        \           - کاربران عادی فقط دسته‌بندی‌های فعال را مشاهده می‌کنند.\n            -
+        کاربران staff تمام دسته‌بندی‌ها را مشاهده می‌کنند.\n            - امکان فیلتر
+        بر اساس دسته‌بندی والد وجود دارد.\n            - امکان جستجو بر اساس عنوان
+        دسته‌بندی وجود دارد.\n            - امکان مرتب‌سازی بر اساس عنوان و تاریخ
+        ایجاد وجود دارد.\n\n            Permission:\n            دسترسی برای تمام
+        کاربران، شامل کاربران احراز هویت‌نشده، مجاز است.\n        "
+      summary: دریافت لیست دسته‌بندی‌ها
+      parameters:
+      - in: query
+        name: ordering
+        schema:
+          type: string
+          enum:
+          - -created_at
+          - -title
+          - created_at
+          - title
+        description: "\n                    مرتب‌سازی نتایج.\n\n                    مقادیر
+          قابل استفاده:\n                    - title: عنوان، صعودی\n                    -
+          -title: عنوان، نزولی\n                    - created_at: تاریخ ایجاد، صعودی\n
+          \                   - -created_at: تاریخ ایجاد، نزولی\n\n                    مقدار
+          پیش‌فرض: -created_at\n                "
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: parent
+        schema:
+          type: string
+        description: "\n                    فیلتر دسته‌بندی بر اساس والد.\n\n                    مقادیر
+          قابل استفاده:\n                    - شناسه عددی والد: نمایش زیرمجموعه‌های
+          آن دسته‌بندی\n                    - null: نمایش دسته‌بندی‌های ریشه\n                    -
+          none: نمایش دسته‌بندی‌های ریشه\n                    - root: نمایش دسته‌بندی‌های
+          ریشه\n\n                    در صورت عدم ارسال این پارامتر، فیلتر والد اعمال
+          نمی‌شود.\n                "
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: "\n                    جستجو در عنوان دسته‌بندی.\n\n                    جستجو
+          به‌صورت غیرحساس به حروف بزرگ و کوچک\n                    و بر اساس بخشی
+          از عنوان انجام می‌شود.\n\n                    مثال:\n                    search=لباس\n
+          \               "
+      tags:
+      - دسته‌بندی‌ها
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCategoryList'
+          description: لیست دسته‌بندی‌ها
+    post:
+      operationId: categories_create
+      description: "\n            ایجاد دسته‌بندی جدید.\n\n            قوانین:\n            -
+        عنوان دسته‌بندی الزامی است.\n            - Slug اختیاری است.\n            -
+        در صورت ارسال نشدن Slug، توسط Service تولید می‌شود.\n            - Slug باید
+        یکتا باشد.\n            - امکان تعیین دسته‌بندی والد وجود دارد.\n            -
+        در صورت عدم تعیین والد، دسته‌بندی به‌عنوان دسته‌بندی ریشه ایجاد می‌شود.\n\n
+        \           Permission:\n            فقط کاربران احراز هویت‌شده با دسترسی
+        staff مجاز هستند.\n        "
+      summary: ایجاد دسته‌بندی
+      tags:
+      - دسته‌بندی‌ها
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryCreate'
+          description: دسته‌بندی با موفقیت ایجاد شد
+        '400':
+          description: "\n                    خطای اعتبارسنجی ورودی، مانند:\n                    -
+            عنوان خالی یا نامعتبر\n                    - Slug نامعتبر\n                    -
+            Slug تکراری\n                    - والد نامعتبر\n                "
+        '403':
+          description: کاربر اجازه ایجاد دسته‌بندی را ندارد
+  /api/v1/categories/{id}:
+    get:
+      operationId: categories_retrieve
+      description: "\n            دریافت اطلاعات یک دسته‌بندی بر اساس شناسه.\n\n            اطلاعات
+        شامل:\n            - عنوان\n            - Slug\n            - توضیحات\n            -
+        والد\n            - وضعیت فعال بودن\n            - تاریخ ایجاد و ویرایش\n
+        \           - زیرمجموعه‌های دسته‌بندی به‌صورت بازگشتی\n\n            قوانین
+        نمایش:\n            - کاربران عادی فقط دسته‌بندی‌های فعال را مشاهده می‌کنند.\n
+        \           - کاربران staff امکان مشاهده دسته‌بندی‌های غیرفعال را نیز دارند.\n\n
+        \           Permission:\n            دسترسی برای تمام کاربران مجاز است.\n
+        \       "
+      summary: دریافت جزئیات دسته‌بندی
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - دسته‌بندی‌ها
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryDetail'
+          description: اطلاعات دسته‌بندی
+        '404':
+          description: دسته‌بندی موردنظر یافت نشد
+    put:
+      operationId: categories_update
+      description: "\n            ویرایش اطلاعات دسته‌بندی موجود.\n\n            فیلدهای
+        قابل ویرایش:\n            - title\n            - slug\n            - parent\n
+        \           - description\n            - is_active\n\n            قوانین:\n
+        \           - Slug باید یکتا باشد.\n            - امکان تغییر والد وجود دارد.\n
+        \           - تغییر والد نباید باعث ایجاد چرخه در ساختار دسته‌بندی‌ها شود.\n\n
+        \           Permission:\n            فقط کاربران احراز هویت‌شده با دسترسی
+        staff مجاز هستند.\n        "
+      summary: ویرایش دسته‌بندی
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - دسته‌بندی‌ها
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryUpdateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryUpdate'
+          description: دسته‌بندی با موفقیت ویرایش شد
+        '400':
+          description: "\n                    خطای اعتبارسنجی، مانند:\n                    -
+            عنوان یا Slug نامعتبر\n                    - Slug تکراری\n                    -
+            ایجاد چرخه در ساختار دسته‌بندی‌ها\n                "
+        '403':
+          description: کاربر اجازه ویرایش دسته‌بندی را ندارد
+        '404':
+          description: دسته‌بندی موردنظر یافت نشد
+    patch:
+      operationId: categories_partial_update
+      description: "\n            ویرایش بخشی از اطلاعات دسته‌بندی موجود.\n\n            در
+        این روش فقط فیلدهای ارسال‌شده در Request Body تغییر می‌کنند.\n\n            فیلدهای
+        قابل ویرایش:\n            - title\n            - slug\n            - parent\n
+        \           - description\n            - is_active\n\n            قوانین:\n
+        \           - Slug باید یکتا باشد.\n            - تغییر والد نباید باعث ایجاد
+        چرخه در ساختار دسته‌بندی‌ها شود.\n\n            Permission:\n            فقط
+        کاربران احراز هویت‌شده با دسترسی staff مجاز هستند.\n        "
+      summary: ویرایش جزئی دسته‌بندی
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - دسته‌بندی‌ها
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryUpdateRequest'
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryUpdate'
+          description: دسته‌بندی با موفقیت ویرایش شد
+        '400':
+          description: "\n                    خطای اعتبارسنجی، مانند:\n                    -
+            عنوان یا Slug نامعتبر\n                    - Slug تکراری\n                    -
+            ایجاد چرخه در ساختار دسته‌بندی‌ها\n                "
+        '403':
+          description: کاربر اجازه ویرایش دسته‌بندی را ندارد
+        '404':
+          description: دسته‌بندی موردنظر یافت نشد
+    delete:
+      operationId: categories_destroy
+      description: "\n            حذف دسته‌بندی موجود بر اساس شناسه.\n\n            در
+        صورت وجود زیرمجموعه یا وابستگی محافظت‌شده،\n            حذف دسته‌بندی امکان‌پذیر
+        نیست.\n\n            Permission:\n            فقط کاربران احراز هویت‌شده با
+        دسترسی staff مجاز هستند.\n        "
+      summary: حذف دسته‌بندی
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - دسته‌بندی‌ها
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      responses:
+        '204':
+          description: دسته‌بندی با موفقیت حذف شد
+        '400':
+          description: "\n                    حذف دسته‌بندی به دلیل وجود زیرمجموعه\n
+            \                   یا وابستگی محافظت‌شده امکان‌پذیر نیست.\n                "
+        '403':
+          description: کاربر اجازه حذف دسته‌بندی را ندارد
+        '404':
+          description: دسته‌بندی موردنظر یافت نشد
+components:
+  schemas:
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        slug:
+          oneOf:
+          - type: string
+            maxLength: 400
+            pattern: ^[-a-zA-Z0-9_]+$
+          - type: string
+            maxLength: 0
+        description:
+          type: string
+          maxLength: 800
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        parent:
+          type: integer
+          nullable: true
+      required:
+      - created_at
+      - id
+      - is_active
+      - title
+      - updated_at
+    CategoryCreate:
+      type: object
+      properties:
+        title:
+          type: string
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        parent:
+          type: integer
+          nullable: true
+        description:
+          type: string
+          maxLength: 800
+        is_active:
+          type: boolean
+      required:
+      - is_active
+      - title
+    CategoryCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        slug:
+          type: string
+          minLength: 1
+          pattern: ^[-a-zA-Z0-9_]+$
+        parent:
+          type: integer
+          nullable: true
+        description:
+          type: string
+          maxLength: 800
+        is_active:
+          type: boolean
+      required:
+      - is_active
+      - title
+    CategoryDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 800
+        parent:
+          type: integer
+          nullable: true
+        child:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - child
+      - created_at
+      - id
+      - is_active
+      - title
+      - updated_at
+    CategoryUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        parent:
+          type: integer
+          nullable: true
+        description:
+          type: string
+          maxLength: 800
+        is_active:
+          type: boolean
+      required:
+      - is_active
+    CategoryUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        slug:
+          type: string
+          minLength: 1
+          pattern: ^[-a-zA-Z0-9_]+$
+        parent:
+          type: integer
+          nullable: true
+        description:
+          type: string
+          maxLength: 800
+        is_active:
+          type: boolean
+      required:
+      - is_active
+    PaginatedCategoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+    PatchedCategoryUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        slug:
+          type: string
+          minLength: 1
+          pattern: ^[-a-zA-Z0-9_]+$
+        parent:
+          type: integer
+          nullable: true
+        description:
+          type: string
+          maxLength: 800
+        is_active:
+          type: boolean
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+tags:
+- name: categories
+  description: Create, read, update and delete nested categories.
